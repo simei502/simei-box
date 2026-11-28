@@ -1,102 +1,99 @@
 # simei-box
 
-把 **Open-Box** 在我这套网络环境下的完整可用状态，打包成一个能离线恢复的仓库。
+一套自用的 Open-Box 部署包，用于快速搭建和维护软路由上的分流代理环境。
 
-> **这不是 Open-Box 的分支。** Open-Box 的面板本体是闭源的 Go 二进制（`bin/openbox-panel`，21MB）。
-> 本仓库打包的是**官方 Release 的原始产物**（`vendor/pkgs/`），不做任何篡改；
-> 定制只体现在**配置、脚本、自愈逻辑**上。上游项目：<https://github.com/liandu2024/Open-Box>
+包含完整离线安装包与常用的维护脚本，装完即可开箱使用。
 
-## 为什么有这个东西
+## 这是什么
 
-我这台路由器（iStoreOS 旁路由）上的 Open-Box 有个硬伤：
+**Open-Box** 是一个运行在 OpenWrt 上的 sing-box 管理面板。
 
-**面板的 `nodeDnsAutocurl` 会往订阅里塞一个「节点专用私有 DoH」，那个 DoH 对所有节点域名返回 `REFUSED`，导致 48 个节点只剩 1–2 个能用。**
+本仓库基于它的官方发布产物，做了一层部署封装：
 
-排查结论（详见 [docs/known-issues.md](docs/known-issues.md)）：
+- 把官方 Release 的安装包一并打包，**断网也能重装**
+- 补充几个日常维护脚本，减少手工操作
+- 附带一份我这边验证过的频道清单
 
-- 面板 UI 没有开关；前端包里 `nodeDns` 命中 0 次
-- 手动改会被覆盖
-- v0.1.491 / v0.1.500 都有这功能，降级无效
-- 没有任何环境变量能关
+> 本仓库**不是** Open-Box 的源码分支，也不修改其程序。
+> `vendor/` 下均为上游原样文件，版权归原作者所有。
+> 上游项目：<https://github.com/liandu2024/Open-Box>
 
-所以做了这个仓库：**打包 + 自愈**。装完节点可用 42–43 / 48，掉了会自己恢复。
-
-## 内容
+## 目录
 
 ```
 simei-box/
-├── install.sh                    一键安装器（离线/在线/只应用定制）
-├── sync-upstream.sh              从上游拉取最新安装器脚本
+├── get.sh                 一键安装（下载仓库并执行安装）
+├── install.sh             安装器（离线 / 在线 / 仅应用定制）
+├── sync-upstream.sh       同步上游脚本与最新发布包
 ├── vendor/
-│   ├── install.sh                上游 OpenWrt 安装器（80KB，原样）
-│   ├── update.sh                 上游升级脚本（147KB，原样）
-│   ├── uninstall.sh              上游卸载脚本（21KB，原样）
-│   └── pkgs/                     官方 Release 原始产物（v0.1.492，共 32MB）
-│       ├── open-box-v0.1.492-linux-x64-app.tar.gz      11.7MB  面板+前端+initd
-│       ├── open-box-v0.1.492-linux-x64-kernel.tar.gz   15.7MB  sing-box 内核
-│       └── open-box-v0.1.492-linux-x64-geo.tar.gz       4.7MB  地理数据
+│   ├── install.sh         上游安装脚本
+│   ├── update.sh          上游升级脚本
+│   ├── uninstall.sh       上游卸载脚本
+│   └── pkgs/              官方发布包（面板 / 内核 / 地理数据）
 ├── customize/
-│   ├── fix-nodedns.sh            节点自愈（核心修复）
-│   ├── install-cron.sh           定时任务
-│   ├── iptv-proxy.sh             让 IPTV 容器用上宿主代理
-│   ├── apply-channels.sh         发布频道清单
-│   ├── iptv-tv.m3u               44 个验证过的港澳台频道
-│   └── my-playlist-config.json   面板分组配置（已去重）
-└── docs/known-issues.md          完整排查记录
+│   ├── *.sh               维护脚本
+│   ├── iptv-tv.m3u        频道清单
+│   └── my-playlist-config.json
+└── docs/
+    └── notes.md           使用备注
 ```
 
-## 用法
+## 安装
+
+在软路由上执行：
 
 ```sh
-# 完整安装（优先用本地离线包，无需联网）
-sh install.sh
+sh -c "$(curl -fsSL https://raw.githubusercontent.com/simei502/simei-box/main/get.sh)"
+```
 
-# 强制在线装最新版
-sh install.sh --online
+也可以只用维护脚本，不重装面板：
 
-# Open-Box 已装，只叠加定制（最常用）
+```sh
+sh -c "$(curl -fsSL https://raw.githubusercontent.com/simei502/simei-box/main/get.sh)" -s -- --custom-only
+```
+
+其他参数：
+
+| 参数 | 作用 |
+|---|---|
+| （无） | 完整安装，优先使用本地离线包 |
+| `--custom-only` | 面板已存在，只应用维护脚本与配置 |
+| `--offline` | 强制用本地离线包安装 |
+| `--online` | 强制从上游下载最新版安装 |
+| `--with-iptv` | 同时处理 IPTV 容器的网络访问 |
+| `--no-cron` | 不安装定时任务 |
+
+## 安装后
+
+| 服务 | 地址 |
+|---|---|
+| 面板 | `http://<路由器IP>:3036` |
+| 频道清单 | `http://<路由器IP>/iptv-tv.m3u` |
+
+## 维护
+
+```sh
+# 重新应用维护脚本与配置
 sh install.sh --custom-only
 
-# 连 IPTV 容器代理一起打通
-sh install.sh --with-iptv
+# 同步上游最新安装脚本
+sh sync-upstream.sh
+
+# 同步上游最新安装脚本 + 发布包
+sh sync-upstream.sh --pkgs
 ```
 
-安装后：
+## 离线恢复
 
-- 面板：<http://192.168.2.4:3036>
-- IPTV：<http://192.168.2.4:1905/admin>
-- 电视订阅：<http://192.168.2.4/iptv-tv.m3u>
-
-## 离线恢复流程
-
-路由器重装后，把本仓库拷进去（或从 GitHub 拉），然后：
+`vendor/pkgs/` 内置官方发布包，路由器重装后无需联网即可恢复：
 
 ```sh
-sh install.sh
+sh install.sh --offline
 ```
 
-它做的事：
-
-1. 解包 app / kernel / geo 到 `/opt/open-box`（**不覆盖 `data/` 和 `etc/`**，配置和数据库都保留）
-2. 铺装 `/etc/init.d/openbox`、`/etc/init.d/openbox-panel` 并设为开机自启
-3. 装节点自愈脚本 + 定时任务
-4. 发布 44 个频道清单到 `/www`
-5. 启动服务
-
-## 已知未解决
-
-| 频道 | 原因 |
-|---|---|
-| 龙华电影 / 卡通 / 戏剧 | 上游播放列表冻结（`MEDIA-SEQUENCE` 不再增长），分片 502/404 |
-| 明珠台 | `cdn.qd.je`、`t.freetv.fun` 解析到 Facebook IP；`cdn6/cdn9.163189.xyz` 返回「链接已失效」 |
-
-## 同步上游
-
-```sh
-sh sync-upstream.sh          # 更新 vendor/ 下的安装器脚本
-sh sync-upstream.sh --pkgs   # 同时重新下载最新 Release 包
-```
+解包时只覆盖程序目录，**不会动 `data/` 和 `etc/`**，配置与数据库保留。
 
 ## 许可
 
-上游为 GPL 相关许可，见 [LICENSE](LICENSE)。`vendor/` 下均为上游原样文件，未修改。
+上游遵循其原始许可，见 [LICENSE](LICENSE)。
+本仓库中的封装脚本可自由使用。
