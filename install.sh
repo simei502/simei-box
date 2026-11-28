@@ -105,7 +105,7 @@ echo "-- 3/4 频道清单 --"
 mkdir -p /www
 cp -f "$HERE/customize/iptv-tv.m3u" /www/iptv-tv.m3u
 chmod 644 /www/iptv-tv.m3u
-echo "   -> /www/iptv-tv.m3u（$(grep -c '^EXTINF' /www/iptv-tv.m3u) 个频道）"
+echo "   -> /www/iptv-tv.m3u（$(grep -c '^#EXTINF' /www/iptv-tv.m3u) 个频道）"
 echo "   电视端订阅：http://192.168.2.4/iptv-tv.m3u"
 
 echo "-- 4/4 IPTV 容器代理 --"
