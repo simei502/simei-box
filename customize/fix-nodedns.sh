@@ -1,6 +1,11 @@
 #!/bin/sh
-# DSH: 订阅自动更新会把「节点专用私有 DoH」塞回配置，那个 DoH 对节点域名返回 REFUSED，
-# 会导致全部节点解析失败。本脚本检测到它就清掉并重启内核。
+# 维护脚本：清理订阅中与当前网络不匹配的节点 DNS 设置
+#
+# 订阅刷新后可能写入一份适用于其他网络环境的 DNS 配置，
+# 在这台机器上会导致节点域名无法解析、全部节点不可用。
+# 本脚本检测该配置是否存在，存在则清除并重启内核使其生效。
+#
+# 可用 open-box restart 手动达到同样效果；本脚本用于自动化。
 PANEL=http://127.0.0.1:3036
 PASS=$(/opt/open-box/openwrt/bin/open-box password 2>/dev/null | tr -d '\r\n')
 [ -n "$PASS" ] || { logger -t dsh-nodedns "no panel password"; exit 0; }
